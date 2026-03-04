@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyFinance — Personal Finance Manager</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>$</text></svg>">
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="app-header">
+            <h1>MyFinance</h1>
+            <p class="subtitle">Personal Finance Manager</p>
+        </header>
+
+        <!-- Balance Card -->
+        <section class="balance-card">
+            <p class="balance-label">Current Balance</p>
+            <h2 class="balance-amount" id="balance">$0.00</h2>
+            <div class="balance-row">
+                <div class="income-box">
+                    <span class="arrow up">
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 2L10 7H2L6 2Z" fill="currentColor"/></svg>
+                    </span>
+                    <div>
+                        <p class="small-label">Income</p>
+                        <p class="small-amount" id="total-income">$0.00</p>
+                    </div>
+                </div>
+                <div class="expense-box">
+                    <span class="arrow down">
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 10L2 5H10L6 10Z" fill="currentColor"/></svg>
+                    </span>
+                    <div>
+                        <p class="small-label">Expenses</p>
+                        <p class="small-amount" id="total-expenses">$0.00</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Big Action Buttons -->
+        <section class="action-buttons">
+            <button class="big-btn income-btn" onclick="openModal('income')">
+                <span class="btn-icon">+</span>
+                <span class="btn-text">Add Income</span>
+            </button>
+            <button class="big-btn expense-btn" onclick="openModal('expense')">
+                <span class="btn-icon">&minus;</span>
+                <span class="btn-text">Add Expense</span>
+            </button>
+        </section>
+
+        <!-- Navigation Tabs -->
+        <nav class="tab-nav">
+            <button class="tab active" data-tab="transactions" onclick="switchTab('transactions')">Transactions</button>
+            <button class="tab" data-tab="budgets" onclick="switchTab('budgets')">Budgets</button>
+            <button class="tab" data-tab="charts" onclick="switchTab('charts')">Charts</button>
+        </nav>
+
+        <!-- Transactions Tab -->
+        <section class="tab-content active" id="tab-transactions">
+            <div class="section-header">
+                <h3>Recent Transactions</h3>
+                <div class="filter-row">
+                    <select id="filter-type" class="filter-select" onchange="renderTransactions()">
+                        <option value="all">All</option>
+                        <option value="income">Income</option>
+                        <option value="expense">Expenses</option>
+                    </select>
+                    <select id="filter-category" class="filter-select" onchange="renderTransactions()">
+                        <option value="all">All Categories</option>
+                    </select>
+                </div>
+            </div>
+            <div id="transactions-list" class="transactions-list">
+                <div class="empty-state">
+                    <p class="empty-icon">—</p>
+                    <p>No transactions yet</p>
+                    <p class="empty-hint">Tap a button above to get started</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Budgets Tab -->
+        <section class="tab-content" id="tab-budgets">
+            <div class="section-header">
+                <h3>Monthly Budgets</h3>
+                <button class="big-btn budget-add-btn" onclick="openBudgetModal()">
+                    <span class="btn-icon">+</span>
+                    <span class="btn-text">Set Budget</span>
+                </button>
+            </div>
+            <div id="budgets-list" class="budgets-list">
+                <div class="empty-state">
+                    <p class="empty-icon">—</p>
+                    <p>No budgets set yet</p>
+                    <p class="empty-hint">Set a budget to track your spending</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Charts Tab -->
+        <section class="tab-content" id="tab-charts">
+            <div class="chart-section">
+                <h3>Spending by Category</h3>
+                <div class="chart-container" id="category-chart">
+                    <div class="empty-state">
+                        <p class="empty-icon">—</p>
+                        <p>Add some expenses to see your chart</p>
+                    </div>
+                </div>
+            </div>
+            <div class="chart-section">
+                <h3>Monthly Overview — Last 6 Months</h3>
+                <div class="chart-container" id="monthly-chart">
+                    <div class="empty-state">
+                        <p class="empty-icon">—</p>
+                        <p>Add transactions to see monthly trends</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <button class="big-btn danger-btn" onclick="confirmClearData()">
+                <span class="btn-text">Clear All Data</span>
+            </button>
+            <p class="footer-note">Data is stored locally in your browser</p>
+        </footer>
+    </div>
+
+    <!-- Transaction Modal -->
+    <div class="modal-overlay" id="transaction-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">Add Transaction</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="transaction-form" onsubmit="saveTransaction(event)">
+                <input type="hidden" id="tx-type" value="income">
+                <input type="hidden" id="tx-edit-id" value="">
+
+                <div class="form-group">
+                    <label for="tx-description">Description</label>
+                    <input type="text" id="tx-description" placeholder="e.g., Grocery shopping" required class="big-input">
+                </div>
+
+                <div class="form-group">
+                    <label for="tx-amount">Amount ($)</label>
+                    <input type="number" id="tx-amount" placeholder="0.00" step="0.01" min="0.01" required class="big-input">
+                </div>
+
+                <div class="form-group">
+                    <label for="tx-category">Category</label>
+                    <select id="tx-category" required class="big-input">
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="tx-date">Date</label>
+                    <input type="date" id="tx-date" required class="big-input">
+                </div>
+
+                <button type="submit" class="big-btn submit-btn" id="modal-submit-btn">
+                    <span class="btn-text">Save Transaction</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Budget Modal -->
+    <div class="modal-overlay" id="budget-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Set Monthly Budget</h3>
+                <button class="close-btn" onclick="closeBudgetModal()">&times;</button>
+            </div>
+            <form id="budget-form" onsubmit="saveBudget(event)">
+                <div class="form-group">
+                    <label for="budget-category">Category</label>
+                    <select id="budget-category" required class="big-input">
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="budget-amount">Monthly Limit ($)</label>
+                    <input type="number" id="budget-amount" placeholder="0.00" step="0.01" min="0.01" required class="big-input">
+                </div>
+
+                <button type="submit" class="big-btn submit-btn">
+                    <span class="btn-text">Save Budget</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirm Modal -->
+    <div class="modal-overlay" id="confirm-modal">
+        <div class="modal confirm-modal">
+            <div class="modal-header">
+                <h3>Are you sure?</h3>
+            </div>
+            <p class="confirm-text">This will permanently delete all your transactions and budgets.</p>
+            <div class="confirm-buttons">
+                <button class="big-btn cancel-btn" onclick="closeConfirmModal()">
+                    <span class="btn-text">Cancel</span>
+                </button>
+                <button class="big-btn danger-btn" onclick="clearAllData()">
+                    <span class="btn-text">Delete Everything</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
