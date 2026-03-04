@@ -389,6 +389,109 @@ function renderBudgets() {
     }).join('');
 }
 
+// ===== Mini Chart (Balance Row) =====
+function renderMiniChart() {
+    const container = document.getElementById('mini-category-chart');
+    const txs = getTransactions().filter(t => t.type === 'expense');
+
+    if (txs.length === 0) {
+        container.innerHTML = '<div class="mini-chart-empty">No data yet</div>';
+        return;
+    }
+
+    const categoryTotals = {};
+    txs.forEach(tx => {
+        categoryTotals[tx.category] = (categoryTotals[tx.category] || 0) + tx.amount;
+    });
+
+    const sorted = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
+    const total = sorted.reduce((sum, [, val]) => sum + val, 0);
+    const top = sorted.slice(0, 5); // show top 5
+
+    const size = 120;
+    const cx = size / 2;
+    const cy = size / 2;
+    const radius = 42;
+    const strokeWidth = 22;
+
+    let currentAngle = -90;
+    const paths = top.map(([cat, amount], i) => {
+        const percent = amount / total;
+        const angle = percent * 360;
+        const startAngle = currentAngle;
+        const endAngle = currentAngle + angle;
+        currentAngle = endAngle;
+
+        const startRad = (startAngle * Math.PI) / 180;
+        const endRad = (endAngle * Math.PI) / 180;
+
+        const x1 = cx + radius * Math.cos(startRad);
+        const y1 = cy + radius * Math.sin(startRad);
+        const x2 = cx + radius * Math.cos(endRad);
+        const y2 = cy + radius * Math.sin(endRad);
+
+        const largeArc = angle > 180 ? 1 : 0;
+        const color = CHART_COLORS[i % CHART_COLORS.length];
+
+        if (top.length === 1) {
+            return `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" opacity="0.8" />`;
+        }
+
+        return `<path d="M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}" 
+                      fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="butt" opacity="0.8" />`;
+    });
+
+    // If there are more categories beyond top 5, add an "Other" slice
+    if (sorted.length > 5) {
+        const otherAmount = sorted.slice(5).reduce((sum, [, val]) => sum + val, 0);
+        const percent = otherAmount / total;
+        const angle = percent * 360;
+        const startAngle = currentAngle;
+        const endAngle = currentAngle + angle;
+
+        const startRad = (startAngle * Math.PI) / 180;
+        const endRad = (endAngle * Math.PI) / 180;
+
+        const x1 = cx + radius * Math.cos(startRad);
+        const y1 = cy + radius * Math.sin(startRad);
+        const x2 = cx + radius * Math.cos(endRad);
+        const y2 = cy + radius * Math.sin(endRad);
+
+        const largeArc = angle > 180 ? 1 : 0;
+
+        paths.push(`<path d="M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}" 
+                      fill="none" stroke="#D1D5DB" stroke-width="${strokeWidth}" stroke-linecap="butt" opacity="0.8" />`);
+    }
+
+    const svg = `
+        <svg class="mini-donut-svg" viewBox="0 0 ${size} ${size}">
+            ${paths.join('')}
+            <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="#6B7280">${formatCurrency(total)}</text>
+        </svg>
+    `;
+
+    const legend = top.map(([cat, amount], i) => {
+        const color = CHART_COLORS[i % CHART_COLORS.length];
+        const pct = ((amount / total) * 100).toFixed(0);
+        return `
+            <div class="mini-legend-item">
+                <div class="mini-legend-left">
+                    <span class="mini-legend-dot" style="background: ${color}"></span>
+                    <span class="mini-legend-name">${cat}</span>
+                </div>
+                <span class="mini-legend-pct">${pct}%</span>
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = `
+        <div class="mini-donut-wrapper">
+            ${svg}
+            <div class="mini-legend">${legend}</div>
+        </div>
+    `;
+}
+
 // ===== Charts =====
 function renderCharts() {
     renderCategoryChart();
@@ -567,6 +670,7 @@ function refreshAll() {
     renderTransactions();
     renderBudgets();
     renderCharts();
+    renderMiniChart();
 }
 
 // ===== Close modals on overlay click =====

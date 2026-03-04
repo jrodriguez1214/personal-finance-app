@@ -15,28 +15,36 @@
             <p class="subtitle">Personal Finance Manager</p>
         </header>
 
-        <!-- Balance Card -->
-        <section class="balance-card">
-            <p class="balance-label">Current Balance</p>
-            <h2 class="balance-amount" id="balance">$0.00</h2>
-            <div class="balance-row">
-                <div class="income-box">
-                    <span class="arrow up">
-                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 2L10 7H2L6 2Z" fill="currentColor"/></svg>
-                    </span>
-                    <div>
-                        <p class="small-label">Income</p>
-                        <p class="small-amount" id="total-income">$0.00</p>
+        <!-- Balance + Chart Row -->
+        <section class="balance-chart-row">
+            <div class="balance-card">
+                <p class="balance-label">Current Balance</p>
+                <h2 class="balance-amount" id="balance">$0.00</h2>
+                <div class="balance-row">
+                    <div class="income-box">
+                        <span class="arrow up">
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 2L10 7H2L6 2Z" fill="currentColor"/></svg>
+                        </span>
+                        <div>
+                            <p class="small-label">Income</p>
+                            <p class="small-amount" id="total-income">$0.00</p>
+                        </div>
+                    </div>
+                    <div class="expense-box">
+                        <span class="arrow down">
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 10L2 5H10L6 10Z" fill="currentColor"/></svg>
+                        </span>
+                        <div>
+                            <p class="small-label">Expenses</p>
+                            <p class="small-amount" id="total-expenses">$0.00</p>
+                        </div>
                     </div>
                 </div>
-                <div class="expense-box">
-                    <span class="arrow down">
-                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 10L2 5H10L6 10Z" fill="currentColor"/></svg>
-                    </span>
-                    <div>
-                        <p class="small-label">Expenses</p>
-                        <p class="small-amount" id="total-expenses">$0.00</p>
-                    </div>
+            </div>
+            <div class="mini-chart-card">
+                <p class="mini-chart-label">Expenses by Category</p>
+                <div class="mini-chart" id="mini-category-chart">
+                    <div class="mini-chart-empty">No data yet</div>
                 </div>
             </div>
         </section>

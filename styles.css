@@ -43,7 +43,7 @@ body {
 }
 
 #app {
-    max-width: 560px;
+    max-width: 680px;
     margin: 0 auto;
     padding: 20px 16px;
     padding-bottom: 60px;
@@ -69,19 +69,26 @@ body {
     font-weight: 400;
 }
 
+/* ===== Balance + Chart Row ===== */
+.balance-chart-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 20px 0;
+}
+
 /* ===== Balance Card ===== */
 .balance-card {
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 28px 24px;
-    text-align: center;
-    margin: 20px 0;
+    padding: 24px;
+    text-align: left;
     box-shadow: var(--shadow-sm);
 }
 
 .balance-label {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.8px;
@@ -89,9 +96,9 @@ body {
 }
 
 .balance-amount {
-    font-size: 2.5rem;
+    font-size: 2.2rem;
     font-weight: 700;
-    margin: 6px 0 24px;
+    margin: 4px 0 20px;
     letter-spacing: -1px;
     color: var(--text);
     transition: color 0.2s ease;
@@ -103,10 +110,97 @@ body {
 
 .balance-row {
     display: flex;
-    justify-content: center;
-    gap: 40px;
-    padding-top: 20px;
+    justify-content: flex-start;
+    gap: 24px;
+    padding-top: 16px;
     border-top: 1px solid var(--border-light);
+}
+
+/* ===== Mini Chart Card ===== */
+.mini-chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+}
+
+.mini-chart-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-weight: 500;
+    margin-bottom: 12px;
+}
+
+.mini-chart {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mini-chart-empty {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.mini-donut-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.mini-donut-svg {
+    width: 120px;
+    height: 120px;
+}
+
+.mini-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+}
+
+.mini-legend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.mini-legend-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.mini-legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.mini-legend-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mini-legend-pct {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
 }
 
 .income-box, .expense-box {
@@ -848,7 +942,11 @@ body {
 }
 
 /* ===== Responsive ===== */
-@media (max-width: 480px) {
+@media (max-width: 540px) {
+    .balance-chart-row {
+        grid-template-columns: 1fr;
+    }
+
     .balance-amount {
         font-size: 2rem;
     }
@@ -863,7 +961,7 @@ body {
     }
 
     .balance-row {
-        gap: 24px;
+        gap: 20px;
     }
 
     .filter-row {
@@ -878,6 +976,11 @@ body {
 
     .tx-actions {
         opacity: 1;
+    }
+
+    .mini-donut-svg {
+        width: 100px;
+        height: 100px;
     }
 }
 
