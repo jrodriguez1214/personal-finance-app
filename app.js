@@ -22,15 +22,74 @@ const EXPENSE_CATEGORIES = [
     { name: 'Travel', icon: 'T' },
     { name: 'Personal Care', icon: 'P' },
     { name: 'Insurance', icon: 'I' },
+    { name: 'Credit Card', icon: 'C' },
     { name: 'Savings', icon: 'S' },
     { name: 'Other Expense', icon: 'O' },
 ];
+
+// ===== 50/30/20 Rule Buckets =====
+const BUDGET_BUCKETS = {
+    needs: {
+        label: 'Needs',
+        percent: 50,
+        color: '#DC2626',       // red
+        colorLight: '#FEF2F2',
+        colorDark: '#B91C1C',
+        categories: ['Groceries', 'Transport', 'Housing', 'Utilities', 'Health', 'Insurance', 'Credit Card'],
+        description: 'Essential bills & survival costs',
+    },
+    wants: {
+        label: 'Wants',
+        percent: 30,
+        color: '#2563EB',       // blue
+        colorLight: '#EFF6FF',
+        colorDark: '#1D4ED8',
+        categories: ['Food & Dining', 'Entertainment', 'Shopping', 'Subscriptions', 'Travel', 'Personal Care', 'Education'],
+        description: 'Non-essential & lifestyle spending',
+    },
+    savings: {
+        label: 'Savings',
+        percent: 20,
+        color: '#059669',       // green
+        colorLight: '#ECFDF5',
+        colorDark: '#047857',
+        categories: ['Savings', 'Other Expense'],
+        description: 'Savings, investments & extra debt payments',
+    },
+};
+
+function getBucketForCategory(categoryName) {
+    for (const [key, bucket] of Object.entries(BUDGET_BUCKETS)) {
+        if (bucket.categories.includes(categoryName)) return key;
+    }
+    return 'wants'; // default fallback
+}
+
+function getBucketColor(categoryName) {
+    const key = getBucketForCategory(categoryName);
+    return BUDGET_BUCKETS[key].color;
+}
 
 const CHART_COLORS = [
     '#6366F1', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
     '#EC4899', '#06B6D4', '#F97316', '#14B8A6', '#A78BFA',
     '#D946EF', '#0EA5E9', '#84CC16', '#E11D48', '#A855F7',
 ];
+
+// ===== Dark Mode =====
+function initDarkMode() {
+    const saved = localStorage.getItem('mf_darkmode');
+    if (saved === 'true') {
+        document.body.classList.add('dark');
+    }
+}
+
+function toggleDarkMode() {
+    document.body.classList.toggle('dark');
+    const isDark = document.body.classList.contains('dark');
+    localStorage.setItem('mf_darkmode', isDark);
+    showToast(isDark ? 'Dark mode on' : 'Light mode on');
+}
 
 // ===== Data Store =====
 function getTransactions() {
@@ -47,6 +106,14 @@ function getBudgets() {
 
 function saveBudgets(budgets) {
     localStorage.setItem('mf_budgets', JSON.stringify(budgets));
+}
+
+function getRecurring() {
+    return JSON.parse(localStorage.getItem('mf_recurring') || '[]');
+}
+
+function saveRecurringList(list) {
+    localStorage.setItem('mf_recurring', JSON.stringify(list));
 }
 
 // ===== Utility =====
@@ -107,6 +174,114 @@ function updateSummary() {
     } else {
         balEl.classList.remove('negative');
     }
+
+    render503020(totalIncome, txs);
+}
+
+// ===== 50/30/20 Rule Rendering =====
+function render503020(totalIncome, txs) {
+    const container = document.getElementById('rule-503020');
+    if (!container) return;
+
+    if (totalIncome === 0) {
+        container.innerHTML = `
+            <div class="rule-empty">
+                <p>Add income to see your 50/30/20 breakdown</p>
+            </div>
+        `;
+        return;
+    }
+
+    // Calculate spending per bucket
+    const expenseTxs = txs.filter(t => t.type === 'expense');
+    const bucketSpending = { needs: 0, wants: 0, savings: 0 };
+    expenseTxs.forEach(tx => {
+        const bucket = getBucketForCategory(tx.category);
+        bucketSpending[bucket] += tx.amount;
+    });
+
+    const bucketKeys = ['needs', 'wants', 'savings'];
+
+    const cards = bucketKeys.map(key => {
+        const bucket = BUDGET_BUCKETS[key];
+        const target = totalIncome * (bucket.percent / 100);
+        const spent = bucketSpending[key];
+        const percent = Math.min((spent / target) * 100, 100);
+        const remaining = target - spent;
+        const overUnder = remaining >= 0
+            ? `${formatCurrency(remaining)} left`
+            : `${formatCurrency(Math.abs(remaining))} over`;
+
+        let status, statusClass;
+        if (spent > target) {
+            status = 'Over';
+            statusClass = 'over';
+        } else if (percent >= 75) {
+            status = 'Close';
+            statusClass = 'close';
+        } else {
+            status = 'Good';
+            statusClass = 'good';
+        }
+
+        return `
+            <div class="rule-card" style="--bucket-color: ${bucket.color}; --bucket-light: ${bucket.colorLight}; --bucket-dark: ${bucket.colorDark};">
+                <div class="rule-card-header">
+                    <div class="rule-card-title">
+                        <span class="rule-card-dot" style="background: ${bucket.color}"></span>
+                        <span class="rule-card-label">${bucket.label}</span>
+                        <span class="rule-card-pct">${bucket.percent}%</span>
+                    </div>
+                    <span class="rule-card-status ${statusClass}">${status}</span>
+                </div>
+                <div class="rule-card-amounts">
+                    <span class="rule-card-spent">${formatCurrency(spent)}</span>
+                    <span class="rule-card-target">of ${formatCurrency(target)}</span>
+                </div>
+                <div class="rule-bar-bg">
+                    <div class="rule-bar-fill" style="width: ${percent}%; background: ${bucket.color};"></div>
+                </div>
+                <div class="rule-card-footer">
+                    <span class="rule-card-remaining">${overUnder}</span>
+                    <span class="rule-card-desc" style="color: ${bucket.color};">${bucket.description}</span>
+                </div>
+                <div class="rule-card-categories">
+                    ${bucket.categories.map(c => `<span class="rule-cat-tag">${c}</span>`).join('')}
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    // Build the stacked bar
+    const totalSpent = bucketSpending.needs + bucketSpending.wants + bucketSpending.savings;
+    const barSegments = bucketKeys.map(key => {
+        const bucket = BUDGET_BUCKETS[key];
+        const spent = bucketSpending[key];
+        const widthPct = totalSpent > 0 ? (spent / totalIncome) * 100 : 0;
+        return widthPct > 0
+            ? `<div class="stacked-seg" style="width: ${widthPct}%; background: ${bucket.color};" title="${bucket.label}: ${formatCurrency(spent)}"></div>`
+            : '';
+    }).join('');
+
+    // Ideal bar
+    const idealBar = bucketKeys.map(key => {
+        const bucket = BUDGET_BUCKETS[key];
+        return `<div class="stacked-seg" style="width: ${bucket.percent}%; background: ${bucket.color}; opacity: 0.25;" title="Target: ${bucket.percent}%"></div>`;
+    }).join('');
+
+    container.innerHTML = `
+        <div class="rule-comparison">
+            <div class="rule-bar-row">
+                <span class="rule-bar-label">Actual</span>
+                <div class="stacked-bar">${barSegments}</div>
+            </div>
+            <div class="rule-bar-row">
+                <span class="rule-bar-label">Target</span>
+                <div class="stacked-bar">${idealBar}</div>
+            </div>
+        </div>
+        <div class="rule-cards">${cards}</div>
+    `;
 }
 
 // ===== Transaction Modal =====
@@ -220,6 +395,21 @@ function renderTransactions() {
         txs = txs.filter(t => t.category === filterCategory);
     }
 
+    // Search filter
+    const searchInput = document.getElementById('search-input');
+    const searchClear = document.getElementById('search-clear');
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    if (searchClear) searchClear.style.display = query ? 'flex' : 'none';
+
+    if (query) {
+        txs = txs.filter(t =>
+            t.description.toLowerCase().includes(query) ||
+            t.category.toLowerCase().includes(query) ||
+            t.date.includes(query) ||
+            formatCurrency(t.amount).toLowerCase().includes(query)
+        );
+    }
+
     if (txs.length === 0) {
         container.innerHTML = `
             <div class="empty-state">
@@ -231,14 +421,18 @@ function renderTransactions() {
         return;
     }
 
-    container.innerHTML = txs.map(tx => `
+    container.innerHTML = txs.map(tx => {
+        const bucketColor = tx.type === 'expense' ? getBucketColor(tx.category) : '';
+        const bucketKey = tx.type === 'expense' ? getBucketForCategory(tx.category) : '';
+        const bucketLabel = bucketKey ? BUDGET_BUCKETS[bucketKey].label : '';
+        return `
         <div class="transaction-item">
-            <div class="tx-icon ${tx.type}">
+            <div class="tx-icon ${tx.type}"${bucketColor ? ` style="border-left: 3px solid ${bucketColor};"` : ''}>
                 ${getCategoryIcon(tx.category)}
             </div>
             <div class="tx-details">
                 <div class="tx-description">${escapeHtml(tx.description)}</div>
-                <div class="tx-meta">${tx.category} · ${formatDate(tx.date)}</div>
+                <div class="tx-meta">${tx.category}${bucketLabel ? ` <span class="tx-bucket-tag" style="color: ${bucketColor}; background: ${BUDGET_BUCKETS[bucketKey].colorLight};">${bucketLabel}</span>` : ''} · ${formatDate(tx.date)}</div>
             </div>
             <div class="tx-amount ${tx.type}">
                 ${tx.type === 'income' ? '+' : '−'}${formatCurrency(tx.amount)}
@@ -251,8 +445,14 @@ function renderTransactions() {
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                 </button>
             </div>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
+}
+
+function clearSearch() {
+    const input = document.getElementById('search-input');
+    if (input) { input.value = ''; }
+    renderTransactions();
 }
 
 function escapeHtml(text) {
@@ -633,6 +833,195 @@ function renderMonthlyChart() {
     container.innerHTML = `<div class="bar-chart-wrapper">${bars}</div>`;
 }
 
+// ===== Export to CSV =====
+function exportToCSV() {
+    const txs = getTransactions();
+    if (txs.length === 0) {
+        showToast('No transactions to export');
+        return;
+    }
+
+    const headers = ['Date', 'Type', 'Category', 'Description', 'Amount'];
+    const rows = txs
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map(tx => [
+            tx.date,
+            tx.type,
+            tx.category,
+            `"${tx.description.replace(/"/g, '""')}"`,
+            tx.type === 'income' ? tx.amount.toFixed(2) : (-tx.amount).toFixed(2),
+        ]);
+
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    const today = getTodayString();
+    a.download = `pocket-wallet-${today}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast(`Exported ${txs.length} transactions`);
+}
+
+// ===== Recurring Transactions =====
+function openRecurringModal() {
+    const modal = document.getElementById('recurring-modal');
+    document.getElementById('recurring-form').reset();
+    document.getElementById('rec-type').value = 'income';
+    setRecurringType('income');
+    modal.classList.add('show');
+}
+
+function closeRecurringModal() {
+    document.getElementById('recurring-modal').classList.remove('show');
+}
+
+function setRecurringType(type) {
+    document.getElementById('rec-type').value = type;
+    const incBtn = document.getElementById('rec-type-income');
+    const expBtn = document.getElementById('rec-type-expense');
+
+    incBtn.classList.toggle('active', type === 'income');
+    expBtn.classList.toggle('active', type === 'expense');
+
+    const cats = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    document.getElementById('rec-category').innerHTML =
+        cats.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+}
+
+function saveRecurring(e) {
+    e.preventDefault();
+
+    const type = document.getElementById('rec-type').value;
+    const description = document.getElementById('rec-description').value.trim();
+    const amount = parseFloat(document.getElementById('rec-amount').value);
+    const category = document.getElementById('rec-category').value;
+
+    if (!description || !amount || !category) return;
+
+    const list = getRecurring();
+    list.push({
+        id: generateId(),
+        type,
+        description,
+        amount,
+        category,
+        active: true,
+        createdAt: new Date().toISOString(),
+    });
+
+    saveRecurringList(list);
+    closeRecurringModal();
+    showToast('Recurring transaction added');
+    renderRecurring();
+}
+
+function deleteRecurring(id) {
+    const list = getRecurring().filter(r => r.id !== id);
+    saveRecurringList(list);
+    showToast('Recurring transaction removed');
+    renderRecurring();
+}
+
+function toggleRecurringActive(id) {
+    const list = getRecurring();
+    const item = list.find(r => r.id === id);
+    if (item) item.active = !item.active;
+    saveRecurringList(list);
+    renderRecurring();
+}
+
+function renderRecurring() {
+    const container = document.getElementById('recurring-list');
+    if (!container) return;
+    const list = getRecurring();
+
+    if (list.length === 0) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <p class="empty-icon">—</p>
+                <p>No recurring transactions</p>
+                <p class="empty-hint">Set up monthly bills or income to auto-add them</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = list.map(r => {
+        const bucketColor = r.type === 'expense' ? getBucketColor(r.category) : '';
+        const icon = getCategoryIcon(r.category);
+        return `
+            <div class="recurring-item ${r.active ? '' : 'inactive'}">
+                <div class="tx-icon ${r.type}"${bucketColor ? ` style="border-left: 3px solid ${bucketColor};"` : ''}>
+                    ${icon}
+                </div>
+                <div class="tx-details">
+                    <div class="tx-description">${escapeHtml(r.description)}</div>
+                    <div class="tx-meta">${r.category} · Monthly · ${r.active ? 'Active' : 'Paused'}</div>
+                </div>
+                <div class="tx-amount ${r.type}">
+                    ${r.type === 'income' ? '+' : '−'}${formatCurrency(r.amount)}
+                </div>
+                <div class="tx-actions" style="opacity:1;">
+                    <button class="tx-action-btn" onclick="toggleRecurringActive('${r.id}')" title="${r.active ? 'Pause' : 'Resume'}">
+                        ${r.active
+                            ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+                            : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>'
+                        }
+                    </button>
+                    <button class="tx-action-btn" onclick="deleteRecurring('${r.id}')" title="Delete">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+// Auto-apply recurring transactions for the current month
+function applyRecurring() {
+    const list = getRecurring().filter(r => r.active);
+    if (list.length === 0) return;
+
+    const now = new Date();
+    const currentMonth = now.toISOString().slice(0, 7);
+    const appliedKey = 'mf_recurring_applied';
+    const applied = JSON.parse(localStorage.getItem(appliedKey) || '{}');
+
+    let txs = getTransactions();
+    let added = 0;
+
+    list.forEach(r => {
+        const key = `${r.id}_${currentMonth}`;
+        if (applied[key]) return; // already applied this month
+
+        txs.push({
+            id: generateId(),
+            type: r.type,
+            description: `${r.description} (recurring)`,
+            amount: r.amount,
+            category: r.category,
+            date: `${currentMonth}-01`,
+            createdAt: new Date().toISOString(),
+            recurringId: r.id,
+        });
+
+        applied[key] = true;
+        added++;
+    });
+
+    if (added > 0) {
+        saveTransactions(txs);
+        localStorage.setItem(appliedKey, JSON.stringify(applied));
+        showToast(`Added ${added} recurring transaction${added > 1 ? 's' : ''}`);
+    }
+}
+
 // ===== Tab Switching =====
 function switchTab(tabName) {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -644,6 +1033,7 @@ function switchTab(tabName) {
     if (tabName === 'charts') renderCharts();
     if (tabName === 'budgets') renderBudgets();
     if (tabName === 'transactions') renderTransactions();
+    if (tabName === 'recurring') renderRecurring();
 }
 
 // ===== Clear Data =====
@@ -658,6 +1048,8 @@ function closeConfirmModal() {
 function clearAllData() {
     localStorage.removeItem('mf_transactions');
     localStorage.removeItem('mf_budgets');
+    localStorage.removeItem('mf_recurring');
+    localStorage.removeItem('mf_recurring_applied');
     closeConfirmModal();
     showToast('All data cleared');
     refreshAll();
@@ -669,6 +1061,7 @@ function refreshAll() {
     updateCategoryFilter();
     renderTransactions();
     renderBudgets();
+    renderRecurring();
     renderCharts();
     renderMiniChart();
 }
@@ -691,5 +1084,7 @@ document.addEventListener('keydown', (e) => {
 
 // ===== Init =====
 document.addEventListener('DOMContentLoaded', () => {
+    initDarkMode();
+    applyRecurring();
     refreshAll();
 });
