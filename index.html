@@ -141,7 +141,7 @@
                     <span class="btn-text">Add Recurring</span>
                 </button>
             </div>
-            <p class="recurring-hint">Recurring transactions are automatically added on the 1st of each month when you open the app.</p>
+            <p class="recurring-hint">Recurring transactions are automatically added when you open the app — weekly, bi-weekly, or monthly.</p>
             <div id="recurring-list" class="recurring-list">
                 <div class="empty-state">
                     <p class="empty-icon">—</p>
@@ -319,6 +319,15 @@
                 <div class="form-group">
                     <label for="rec-category">Category</label>
                     <select id="rec-category" required class="big-input">
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="rec-frequency">Frequency</label>
+                    <select id="rec-frequency" required class="big-input">
+                        <option value="weekly">Weekly</option>
+                        <option value="biweekly">Bi-weekly</option>
+                        <option value="monthly" selected>Monthly</option>
                     </select>
                 </div>
 

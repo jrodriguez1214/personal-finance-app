@@ -901,24 +901,34 @@ function saveRecurring(e) {
     const description = document.getElementById('rec-description').value.trim();
     const amount = parseFloat(document.getElementById('rec-amount').value);
     const category = document.getElementById('rec-category').value;
+    const frequency = document.getElementById('rec-frequency').value;
 
     if (!description || !amount || !category) return;
 
+    const newId = generateId();
     const list = getRecurring();
     list.push({
-        id: generateId(),
+        id: newId,
         type,
         description,
         amount,
         category,
+        frequency,
         active: true,
         createdAt: new Date().toISOString(),
     });
 
     saveRecurringList(list);
     closeRecurringModal();
+
+    // Immediately apply this recurring item for outstanding periods
+    applyRecurringItem({
+        id: newId, type, description, amount, category, frequency, active: true,
+        createdAt: new Date().toISOString(),
+    });
+
     showToast('Recurring transaction added');
-    renderRecurring();
+    refreshAll();
 }
 
 function deleteRecurring(id) {
@@ -962,7 +972,7 @@ function renderRecurring() {
                 </div>
                 <div class="tx-details">
                     <div class="tx-description">${escapeHtml(r.description)}</div>
-                    <div class="tx-meta">${r.category} · Monthly · ${r.active ? 'Active' : 'Paused'}</div>
+                    <div class="tx-meta">${r.category} · ${formatFrequency(r.frequency || 'monthly')} · ${r.active ? 'Active' : 'Paused'}</div>
                 </div>
                 <div class="tx-amount ${r.type}">
                     ${r.type === 'income' ? '+' : '−'}${formatCurrency(r.amount)}
@@ -983,32 +993,77 @@ function renderRecurring() {
     }).join('');
 }
 
-// Auto-apply recurring transactions for the current month
-function applyRecurring() {
-    const list = getRecurring().filter(r => r.active);
-    if (list.length === 0) return;
+// ===== Frequency Helpers =====
+function formatFrequency(freq) {
+    switch (freq) {
+        case 'weekly': return 'Weekly';
+        case 'biweekly': return 'Bi-weekly';
+        case 'monthly': return 'Monthly';
+        default: return 'Monthly';
+    }
+}
 
+// Get all period keys that should have been applied between creation and now
+function getRecurringPeriodKeys(item) {
+    const freq = item.frequency || 'monthly';
     const now = new Date();
-    const currentMonth = now.toISOString().slice(0, 7);
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const created = new Date(item.createdAt || now.toISOString());
+    const keys = [];
+
+    if (freq === 'monthly') {
+        // One entry per month from creation month to current month
+        const start = new Date(created.getFullYear(), created.getMonth(), 1);
+        const end = new Date(today.getFullYear(), today.getMonth(), 1);
+        const d = new Date(start);
+        while (d <= end) {
+            const dateStr = d.toISOString().slice(0, 10);
+            keys.push({ key: `${item.id}_${d.toISOString().slice(0, 7)}`, date: dateStr });
+            d.setMonth(d.getMonth() + 1);
+        }
+    } else if (freq === 'weekly' || freq === 'biweekly') {
+        const intervalDays = freq === 'weekly' ? 7 : 14;
+        // Start from the Monday of creation week
+        const createdDay = new Date(created.getFullYear(), created.getMonth(), created.getDate());
+        const dayOfWeek = createdDay.getDay();
+        const startMonday = new Date(createdDay);
+        startMonday.setDate(startMonday.getDate() - ((dayOfWeek + 6) % 7)); // back to Monday
+
+        const d = new Date(startMonday);
+        while (d <= today) {
+            const dateStr = d.toISOString().slice(0, 10);
+            const weekKey = `${item.id}_${dateStr}`;
+            keys.push({ key: weekKey, date: dateStr });
+            d.setDate(d.getDate() + intervalDays);
+        }
+    }
+
+    return keys;
+}
+
+// Apply a single recurring item for all outstanding periods
+function applyRecurringItem(item) {
+    if (!item.active) return 0;
+
     const appliedKey = 'mf_recurring_applied';
     const applied = JSON.parse(localStorage.getItem(appliedKey) || '{}');
+    const periods = getRecurringPeriodKeys(item);
 
     let txs = getTransactions();
     let added = 0;
 
-    list.forEach(r => {
-        const key = `${r.id}_${currentMonth}`;
-        if (applied[key]) return; // already applied this month
+    periods.forEach(({ key, date }) => {
+        if (applied[key]) return;
 
         txs.push({
             id: generateId(),
-            type: r.type,
-            description: `${r.description} (recurring)`,
-            amount: r.amount,
-            category: r.category,
-            date: `${currentMonth}-01`,
+            type: item.type,
+            description: `${item.description} (recurring)`,
+            amount: item.amount,
+            category: item.category,
+            date,
             createdAt: new Date().toISOString(),
-            recurringId: r.id,
+            recurringId: item.id,
         });
 
         applied[key] = true;
@@ -1018,7 +1073,23 @@ function applyRecurring() {
     if (added > 0) {
         saveTransactions(txs);
         localStorage.setItem(appliedKey, JSON.stringify(applied));
-        showToast(`Added ${added} recurring transaction${added > 1 ? 's' : ''}`);
+    }
+
+    return added;
+}
+
+// Auto-apply all active recurring transactions on page load
+function applyRecurring() {
+    const list = getRecurring().filter(r => r.active);
+    if (list.length === 0) return;
+
+    let totalAdded = 0;
+    list.forEach(r => {
+        totalAdded += applyRecurringItem(r);
+    });
+
+    if (totalAdded > 0) {
+        showToast(`Added ${totalAdded} recurring transaction${totalAdded > 1 ? 's' : ''}`);
     }
 }
 
